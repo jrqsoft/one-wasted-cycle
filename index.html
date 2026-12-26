@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Cost of One Wasted Clock Cycle — JRQ Soft</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:720px;margin:0 auto;padding:20px;line-height:1.5}
+  h1{font-size:1.4rem} .formula{background:#1c1c1c;border:1px solid #333;border-radius:8px;padding:12px;font-family:monospace;font-size:.85rem;white-space:pre-wrap}
+  label{display:block;margin:12px 0 4px;font-size:.9rem;color:#bbb}
+  input{width:100%;padding:10px;font-size:1rem;background:#1c1c1c;color:#eee;border:1px solid #444;border-radius:8px;box-sizing:border-box}
+  .result{background:#0d2818;border:1px solid #2e7d4f;border-radius:8px;padding:16px;margin-top:20px;font-size:1.1rem}
+  .big{font-size:1.8rem;font-weight:700;color:#7ee2a8}
+  button{margin:16px 8px 0 0;padding:10px 16px;font-size:1rem;border-radius:8px;border:1px solid #555;background:#222;color:#eee;cursor:pointer}
+  small{color:#888}
+</style>
+</head>
+<body>
+<h1>The Cost of One Wasted Clock Cycle</h1>
+<p><b>One wasted cycle x joules per cycle x packets x machines = the electricity bill.</b><br>
+Um ciclo desperdiçado x joules por ciclo x pacotes x máquinas = a conta de luz.</p>
+<div class="formula">joules_per_cycle = watts_per_core / (GHz x 1e9)
+cycles_per_year  = wasted_cycles_per_packet x packets/s/server
+                   x servers x 86,400 x 365
+kWh_per_year     = cycles_per_year x joules_per_cycle / 3.6e6 x PUE
+USD_per_year     = kWh_per_year x price_per_kWh</div>
+
+<label>Servers / Servidores</label><input id="servers" type="number" value="100000">
+<label>Wasted cycles per packet / Ciclos desperdiçados por pacote</label><input id="cycles" type="number" value="1">
+<label>Packets per second per server / Pacotes por segundo por servidor</label><input id="pps" type="number" value="1000000">
+<label>GHz</label><input id="ghz" type="number" step="0.1" value="3.0">
+<label>Watts per core / Watts por core</label><input id="watts" type="number" step="0.5" value="15">
+<label>PUE</label><input id="pue" type="number" step="0.05" value="1.2">
+<label>Price per kWh (USD) — default: US industrial average, EIA Oct 2026 / Preço do kWh (US$) — padrão: média industrial EUA, EIA out/2026</label><input id="price" type="number" step="0.001" value="0.0916">
+
+<button onclick="calc()" style="background:#2e7d4f;border-color:#2e7d4f;font-weight:700">Calculate / Calcular</button>
+<button onclick="preset(1)">1 wasted cycle</button>
+<button onclick="preset(21708)">Measured 2026-12-26: 21,708 cycles (TCP/IP x Q64P)</button>
+
+<div class="result" id="out"></div>
+<div class="formula">SOURCES / FONTES (public data, check it yourself):
+- Electricity price default US$ 0.0916/kWh: EIA (US Energy Information
+  Administration), industrial average, Oct 2026. eia.gov/electricity/monthly
+- PUE default 1.2 is CONSERVATIVE: industry average is 1.56
+  (Uptime Institute Global Data Center Survey 2024); Google fleet 1.09,
+  Meta ~1.08. We used 1.2 so nobody can say we inflated the bill.
+- 100,000 servers is an EXAMPLE, not a claim: Meta alone is publicly
+  estimated at 1-2 million servers; Gartner puts the world installed
+  base at ~80 million servers (2027 forecast, Oct 2025 edition) and
+  the IEA puts data-centre electricity at 415 TWh in 2024, servers
+  ~60% of it. Put your own fleet size in the field.
+- 15 W/core at 3 GHz: typical server core under load. Put yours.
+- 21,708 wasted cycles/packet: measured 2026-12-26, bench code in
+  the Q64P repository (github.com/jrqsoft/Q64P).</div>
+
+<p><small>Measured 2026-12-26, 1 core, 512-byte packets: TCP/IP 137,072 packets/s,
+0.56 useful Gbps, 7.243 s CPU per million packets. Q64P edge decision
+173,800,000/s, 711.9 Gbps equivalent, 0.007 s CPU. Saved: 21,708 cycles/packet.
+Caveat: Q64P in-memory ring (XDP-style, no physical NIC); TCP/IP loopback with
+real syscalls. The comparison is the cost of the stack.<br>
+JRQ Soft. Bare metal, roots. Measure, don't invent.</small></p>
+
+<script>
+function fmt(n){return n.toLocaleString('en-US',{maximumFractionDigits:0})}
+function calc(){
+  const servers=+document.getElementById('servers').value;
+  const cycles=+document.getElementById('cycles').value;
+  const pps=+document.getElementById('pps').value;
+  const ghz=+document.getElementById('ghz').value;
+  const watts=+document.getElementById('watts').value;
+  const pue=+document.getElementById('pue').value;
+  const price=+document.getElementById('price').value;
+  const jpc=watts/(ghz*1e9);
+  const cyclesYear=cycles*pps*servers*86400*365;
+  const kwh=cyclesYear*jpc/3.6e6*pue;
+  const usd=kwh*price;
+  document.getElementById('out').innerHTML=
+    cyclesYear.toExponential(2)+' wasted cycles/year<br>'+
+    fmt(kwh)+' kWh/year<br>'+
+    '<span class="big">US$ '+fmt(usd)+' / year</span><br>'+
+    '<small>burned for nothing. Queimados à toa.</small>';
+}
+function preset(c){document.getElementById('cycles').value=c;calc();}
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',calc));
+calc();
+</script>
+</body>
+</html>
